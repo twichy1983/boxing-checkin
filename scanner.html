@@ -12,9 +12,19 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background: #111; color: #f5f5f5;
   }
-  .wrap { max-width: 520px; margin: 0 auto; padding: 16px; }
-  h1 { margin: 4px 0 12px; font-size: 1.4rem; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 0 16px 40px; }
+  h1 { margin: 12px 0 8px; font-size: 1.3rem; }
   h1 span { color: #e63946; }
+  h2 { margin: 0 0 10px; font-size: 1.05rem; }
+
+  nav {
+    position: sticky; top: 0; z-index: 5; background: #111;
+    display: flex; gap: 6px; padding: 8px 0 10px;
+  }
+  nav button { flex: 1; background: #222; color: #bbb; }
+  nav button.active { background: #e63946; color: #fff; }
+  .tab { display: none; }
+  .tab.active { display: block; }
 
   .camera {
     position: relative; width: 100%; aspect-ratio: 1 / 1;
@@ -28,6 +38,7 @@
   }
   .camera.ok .frame { border-color: #2ecc71; }
   .camera.dup .frame { border-color: #f1c40f; }
+  .camera.owe .frame { border-color: #ff5733; }
   .start-overlay {
     position: absolute; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 20px;
@@ -39,177 +50,496 @@
     font-size: 1.25rem; font-weight: 700; background: #222; min-height: 60px;
     transition: background .15s;
   }
-  .banner.ok  { background: #1e8449; }
-  .banner.dup { background: #9a7d0a; }
-  .banner.err { background: #922b21; }
-  .banner small { display: block; font-size: .85rem; font-weight: 400; opacity: .85; }
+  .banner.ok   { background: #1e8449; }
+  .banner.dup  { background: #9a7d0a; }
+  .banner.err  { background: #922b21; }
+  .banner.owe  { background: #c0392b; }
+  .banner.info { background: #1f618d; }
+  .banner.tappable { cursor: pointer; }
+  .banner small { display: block; font-size: .9rem; font-weight: 400; opacity: .9; margin-top: 2px; }
+  .banner .owe-line { display: block; margin-top: 6px; font-size: 1.05rem; font-weight: 800; }
 
   button {
     padding: 12px 16px; font-size: 1rem; font-weight: 700;
     border: none; border-radius: 10px; cursor: pointer; background: #e63946; color: #fff;
   }
   button.secondary { background: #333; }
+  button.danger { background: #5b1a16; color: #ffb3ab; }
   button.small { padding: 6px 10px; font-size: .85rem; }
 
-  .section { margin-top: 20px; background: #1c1c1c; border-radius: 16px; padding: 16px; }
+  .section { margin-top: 16px; background: #1c1c1c; border-radius: 16px; padding: 16px; }
   .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .count { font-size: 2rem; font-weight: 800; color: #e63946; }
-  input[type=date], input[type=text] {
-    padding: 10px; font-size: 1rem; border-radius: 8px;
-    border: 2px solid #333; background: #0d0d0d; color: #fff;
+  .muted { color: #999; font-size: .9rem; }
+  .muted.alert { color: #ff8a7a; }
+
+  input, select, textarea {
+    padding: 10px; font-size: 1rem; border-radius: 8px; font-family: inherit;
+    border: 2px solid #333; background: #0d0d0d; color: #fff; width: 100%;
   }
-  input[type=text] { flex: 1; min-width: 0; }
+  input[type=date] { width: auto; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #e63946; }
+  label { display: block; font-size: .85rem; color: #bbb; margin: 10px 0 4px; }
+
   ul { list-style: none; margin: 12px 0 0; padding: 0; }
   li {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     padding: 10px 4px; border-bottom: 1px solid #2a2a2a;
   }
   li:last-child { border-bottom: none; }
+  li.click { cursor: pointer; }
   li .who { font-weight: 600; }
-  li .when { color: #aaa; font-size: .9rem; margin-left: 8px; }
-  li button { background: transparent; color: #888; font-size: 1.1rem; padding: 4px 8px; }
-  .empty { color: #777; text-align: center; padding: 16px 0; }
+  li .when { color: #aaa; font-size: .9rem; margin-left: 6px; }
+  li .x { background: transparent; color: #888; font-size: 1.1rem; padding: 4px 8px; }
+  .empty { color: #777; justify-content: center; padding: 16px 0; }
+
+  .pill { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: .78rem; font-weight: 700; white-space: nowrap; }
+  .pill.ok    { background: #17402a; color: #7ee2a8; }
+  .pill.warn  { background: #4d3d06; color: #f7d774; }
+  .pill.owe   { background: #5b1a16; color: #ffb3ab; }
+  .pill.unset { background: #2a2a2a; color: #aaa; }
+
   .row { display: flex; gap: 8px; margin-top: 12px; }
-  .row.wrapbtns { flex-wrap: wrap; }
-  .row.wrapbtns button { flex: 1; }
+  .row > * { flex: 1; min-width: 0; }
+  .row.tight { margin-top: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .btns.one { grid-template-columns: 1fr; }
+
+  .summary { display: flex; gap: 10px; }
+  .summary > div { flex: 1; background: #141414; border-radius: 12px; padding: 10px; text-align: center; }
+  .summary b { display: block; font-size: 1.4rem; }
+  .summary .red b { color: #ff7b6b; }
+
+  /* Fighter editor */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.75);
+    display: none; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 20px 12px;
+  }
+  .overlay.open { display: flex; }
+  .sheet { width: 100%; max-width: 480px; background: #1c1c1c; border-radius: 16px; padding: 18px; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .sheet-head h2 { margin: 0; font-size: 1.3rem; }
+  .box { background: #141414; border-radius: 12px; padding: 12px; margin-top: 14px; }
+  .box h3 { margin: 0 0 4px; font-size: .95rem; }
+  .status-line { margin-top: 6px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>🥊 <span>Check-In</span> Scanner</h1>
 
-  <div class="camera" id="camera">
-    <video id="video" playsinline muted></video>
-    <div class="frame"></div>
-    <div class="start-overlay" id="startOverlay">
-      <button id="startBtn">Start camera</button>
-      <p>Point the camera at a boxer's check-in code.</p>
-    </div>
-  </div>
+  <nav>
+    <button data-tab="scan" class="active">Check-in</button>
+    <button data-tab="fighters">Fighters</button>
+    <button data-tab="data">Data</button>
+  </nav>
 
-  <div class="banner" id="banner">Ready to scan</div>
-
-  <div class="section">
-    <div class="section-head">
-      <div>
-        <div class="count" id="count">0</div>
-        <div id="countLabel">checked in today</div>
+  <!-- ================= CHECK-IN ================= -->
+  <section class="tab active" id="tab-scan">
+    <div class="camera" id="camera">
+      <video id="video" playsinline muted></video>
+      <div class="frame"></div>
+      <div class="start-overlay" id="startOverlay">
+        <button id="startBtn">Start camera</button>
+        <p>Point the camera at a fighter's check-in code.</p>
       </div>
-      <input type="date" id="datePick">
     </div>
-    <ul id="list"></ul>
 
-    <form class="row" id="manualForm">
-      <input type="text" id="manualName" placeholder="Forgot their code? Add name">
-      <button type="submit" class="secondary">Add</button>
-    </form>
-  </div>
+    <div class="banner" id="banner">Ready to scan</div>
 
-  <div class="section">
-    <div class="row wrapbtns" style="margin-top:0">
-      <button class="secondary" id="exportBtn">Export all (CSV)</button>
-      <button class="secondary" id="rosterBtn">Attendance totals</button>
+    <div class="section">
+      <div class="section-head">
+        <div>
+          <div class="count" id="count">0</div>
+          <div id="countLabel">checked in today</div>
+        </div>
+        <input type="date" id="datePick">
+      </div>
+      <ul id="list"></ul>
+
+      <form class="row" id="manualForm">
+        <input type="text" id="manualName" placeholder="Forgot their code? Type name" list="nameList" style="flex:2">
+        <button type="submit" class="secondary">Add</button>
+      </form>
+      <datalist id="nameList"></datalist>
     </div>
-    <ul id="roster" style="display:none"></ul>
-  </div>
+  </section>
+
+  <!-- ================= FIGHTERS ================= -->
+  <section class="tab" id="tab-fighters">
+    <div class="summary">
+      <div><b id="sumFighters">0</b><span class="muted">fighters</span></div>
+      <div class="red"><b id="sumOwing">0</b><span class="muted">owe</span></div>
+      <div class="red"><b id="sumOwed">$0</b><span class="muted">owed</span></div>
+    </div>
+    <div class="muted" id="sumCollected" style="text-align:center;margin-top:8px"></div>
+
+    <div class="section">
+      <div class="row tight">
+        <input type="search" id="search" placeholder="Search fighters" style="flex:2">
+        <button class="secondary" id="addFighterBtn">+ Add</button>
+      </div>
+      <ul id="fighterList"></ul>
+    </div>
+  </section>
+
+  <!-- ================= DATA ================= -->
+  <section class="tab" id="tab-data">
+    <div class="section" style="margin-top:0">
+      <h2>Backup</h2>
+      <div class="muted" id="lastBackup"></div>
+      <div class="btns">
+        <button id="shareBtn">Email / share backup</button>
+        <button class="secondary" id="downloadBtn">Save backup file</button>
+      </div>
+      <div class="btns one">
+        <button class="secondary" id="restoreBtn">Restore from backup file…</button>
+      </div>
+      <input type="file" id="restoreFile" accept=".json,application/json,text/plain" hidden>
+    </div>
+
+    <div class="section">
+      <h2>Spreadsheets (CSV)</h2>
+      <div class="btns">
+        <button class="secondary" id="csvAttendance">Attendance</button>
+        <button class="secondary" id="csvPayments">Payments</button>
+      </div>
+      <div class="btns one">
+        <button class="secondary" id="csvFighters">Fighters &amp; who owes</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Settings</h2>
+      <div class="muted">Default prices, filled in when you set a fighter's plan. Each fighter's price can be changed on their page.</div>
+      <div class="grid2">
+        <div><label>Currency symbol</label><input id="setCurrency" maxlength="3"></div>
+        <div><label>Monthly fee</label><input id="setMonthly" type="number" min="0" step="0.01" inputmode="decimal"></div>
+        <div><label>Per-class fee</label><input id="setClass" type="number" min="0" step="0.01" inputmode="decimal"></div>
+        <div><label>Classes per pack</label><input id="setPackSize" type="number" min="1" step="1" inputmode="numeric"></div>
+        <div><label>Pack price</label><input id="setPackPrice" type="number" min="0" step="0.01" inputmode="decimal"></div>
+        <div><label>Due-soon warning (days)</label><input id="setWarnDays" type="number" min="0" step="1" inputmode="numeric"></div>
+      </div>
+      <label>Email backups to (optional)</label>
+      <input id="setEmail" type="email" placeholder="you@example.com" autocomplete="email">
+    </div>
+
+    <div class="section">
+      <h2>Clear</h2>
+      <div class="muted">A backup file is saved automatically before anything is cleared.</div>
+      <div class="btns one">
+        <button class="danger" id="clearLogBtn">Start a fresh log (keep fighters &amp; what they owe)</button>
+        <button class="danger" id="eraseAllBtn">Erase everything</button>
+      </div>
+    </div>
+  </section>
 </div>
+
+<!-- Fighter editor -->
+<div class="overlay" id="editor"><div class="sheet" id="sheet"></div></div>
 
 <canvas id="canvas" hidden></canvas>
 
 <script>
   const PREFIX = 'BOXCHECKIN:';
-  const STORAGE_KEY = 'boxcheckin_log';   // { "YYYY-MM-DD": [ {name, time}, ... ] }
+  const KEY = 'boxcheckin_data_v2';
+  const OLD_KEY = 'boxcheckin_log';          // format used by the first version
   const SAME_CODE_COOLDOWN_MS = 4000;
+  const PLAN_NAMES = { unset: 'Not set', monthly: 'Monthly', perclass: 'Pay per class', pack: 'Class pack' };
 
-  const video = document.getElementById('video');
-  const canvas = document.getElementById('canvas');
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const camera = document.getElementById('camera');
-  const banner = document.getElementById('banner');
-  const datePick = document.getElementById('datePick');
-  const list = document.getElementById('list');
-  const countEl = document.getElementById('count');
-  const countLabel = document.getElementById('countLabel');
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const norm = s => s.replace(/\s+/g, ' ').trim();
+  const keyOf = name => norm(name).toLowerCase();
+  const num = (v, d = 0) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
+  const round2 = n => Math.round(n * 100) / 100;
 
-  // ---------- Storage ----------
-  function loadLog() {
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
-    catch { return {}; }
-  }
-  function saveLog(log) { localStorage.setItem(STORAGE_KEY, JSON.stringify(log)); }
-
+  // ================= Dates =================
   function dateKey(d = new Date()) {
     const p = n => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
-  function fmtTime(iso) {
-    return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  function parseKey(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
+  function addMonths(k, n) {
+    const [y, m, d] = k.split('-').map(Number);
+    const t = new Date(y, m - 1 + n, 1);
+    const dim = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+    t.setDate(Math.min(d, dim));
+    return dateKey(t);
   }
-  const norm = s => s.replace(/\s+/g, ' ').trim();
+  const daysBetween = (a, b) => Math.round((parseKey(b) - parseKey(a)) / 864e5);
+  const fmtDate = k => parseKey(k).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const fmtDateLong = k => parseKey(k).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  const fmtTime = iso => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-  // Returns 'ok' if newly checked in, 'dup' if already in today's list.
-  function checkIn(name) {
-    const log = loadLog();
-    const key = dateKey();
-    log[key] = log[key] || [];
-    const existing = log[key].find(e => e.name.toLowerCase() === name.toLowerCase());
-    if (existing) return { status: 'dup', entry: existing };
-    const entry = { name, time: new Date().toISOString() };
-    log[key].push(entry);
-    saveLog(log);
-    return { status: 'ok', entry };
+  // ================= Data =================
+  function defaultData() {
+    return {
+      version: 2,
+      settings: { currency: '$', monthlyFee: 0, classFee: 0, packSize: 10, packPrice: 0, warnDays: 5, email: '', lastBackup: null },
+      members: {},     // key (lowercase name) -> fighter
+      checkins: {},    // 'YYYY-MM-DD' -> [{ name, time, charge }]
+      payments: []     // [{ id, key, name, time, amount, plan, note, effect }]
+    };
   }
 
-  // ---------- UI ----------
-  function render() {
-    const key = datePick.value || dateKey();
-    const entries = (loadLog()[key] || []).slice().sort((a, b) => a.time.localeCompare(b.time));
-    countEl.textContent = entries.length;
-    countLabel.textContent = key === dateKey() ? 'checked in today' : 'checked in on ' +
-      new Date(key + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  function newMember(d, name) {
+    return {
+      name, plan: 'unset', notes: '', created: dateKey(),
+      fee: 0,                 // monthly fee or per-class fee
+      due: null,              // monthly: next due date
+      balance: 0,             // per class: amount owed (negative = credit)
+      classesLeft: 0,         // pack: classes remaining (negative = classes owed)
+      packSize: d.settings.packSize, packPrice: d.settings.packPrice
+    };
+  }
 
-    list.innerHTML = '';
-    if (!entries.length) {
-      list.innerHTML = '<li class="empty">No one yet.</li>';
-      return;
+  function ensureMember(d, name) {
+    const k = keyOf(name);
+    if (!d.members[k]) d.members[k] = newMember(d, norm(name));
+    return k;
+  }
+
+  // Accepts current data, or the first version's plain { date: [check-ins] } log.
+  function normalize(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('Not a check-in backup');
+    const d = defaultData();
+    if (obj.version === 2) {
+      Object.assign(d.settings, obj.settings || {});
+      d.members = obj.members && typeof obj.members === 'object' ? obj.members : {};
+      d.checkins = obj.checkins && typeof obj.checkins === 'object' ? obj.checkins : {};
+      d.payments = Array.isArray(obj.payments) ? obj.payments : [];
+      for (const k of Object.keys(d.members)) d.members[k] = Object.assign(newMember(d, d.members[k].name || k), d.members[k]);
+    } else {
+      const keys = Object.keys(obj);
+      if (keys.length && !keys.every(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(obj[k])))
+        throw new Error('Not a check-in backup');
+      d.checkins = obj;
     }
-    entries.forEach(e => {
-      const li = document.createElement('li');
-      const left = document.createElement('div');
-      const who = document.createElement('span'); who.className = 'who'; who.textContent = e.name;
-      const when = document.createElement('span'); when.className = 'when'; when.textContent = fmtTime(e.time);
-      left.append(who, when);
-      const del = document.createElement('button');
-      del.textContent = '✕'; del.title = 'Remove';
-      del.onclick = () => {
-        if (!confirm(`Remove ${e.name} from ${key}?`)) return;
-        const log = loadLog();
-        log[key] = (log[key] || []).filter(x => !(x.name === e.name && x.time === e.time));
-        if (!log[key].length) delete log[key];
-        saveLog(log);
-        render();
-      };
-      li.append(left, del);
-      list.appendChild(li);
-    });
+    for (const day of Object.values(d.checkins)) for (const e of day) if (e && e.name) ensureMember(d, e.name);
+    return d;
   }
 
-  let bannerTimer;
-  function flash(type, html) {
-    banner.className = 'banner ' + type;
+  function load() {
+    try { const raw = localStorage.getItem(KEY); if (raw) return normalize(JSON.parse(raw)); } catch {}
+    try { const old = localStorage.getItem(OLD_KEY); if (old) return normalize(JSON.parse(old)); } catch {}
+    return defaultData();
+  }
+
+  let db = load();
+  function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+  save();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  const S = () => db.settings;
+  function money(n) {
+    const v = round2(Math.abs(n));
+    return (n < 0 ? '-' : '') + (S().currency || '') + (Number.isInteger(v) ? v : v.toFixed(2));
+  }
+
+  // ================= Fees =================
+  // level: ok | warn | owe | unset
+  function status(m) {
+    const today = dateKey();
+    if (m.plan === 'monthly') {
+      if (!m.due) return { level: 'owe', short: 'No payment yet', long: 'No monthly payment recorded yet', amount: m.fee || 0 };
+      if (today >= m.due) {
+        let n = 0, d = m.due;
+        while (d <= today) { n++; d = addMonths(m.due, n); }
+        const amount = n * (m.fee || 0);
+        return {
+          level: 'owe', amount,
+          short: amount ? 'Owes ' + money(amount) : 'Overdue',
+          long: `${amount ? 'Owes ' + money(amount) : 'Overdue'} · was due ${fmtDate(m.due)}${n > 1 ? ` (${n} months)` : ''}`
+        };
+      }
+      const left = daysBetween(today, m.due);
+      if (left <= (S().warnDays ?? 5)) return { level: 'warn', short: 'Due ' + fmtDate(m.due), long: `Paid · next payment due ${fmtDate(m.due)} (${left} day${left === 1 ? '' : 's'})`, amount: 0 };
+      return { level: 'ok', short: 'Paid', long: `Paid · next due ${fmtDate(m.due)}`, amount: 0 };
+    }
+    if (m.plan === 'perclass') {
+      if (m.balance > 0.004) return { level: 'owe', short: 'Owes ' + money(m.balance), long: `Owes ${money(m.balance)} for classes`, amount: m.balance };
+      if (m.balance < -0.004) return { level: 'ok', short: 'Credit ' + money(-m.balance), long: `Paid up · ${money(-m.balance)} credit`, amount: 0 };
+      return { level: 'ok', short: 'Paid up', long: 'Paid up', amount: 0 };
+    }
+    if (m.plan === 'pack') {
+      const c = m.classesLeft, perClass = m.packSize ? (m.packPrice || 0) / m.packSize : 0;
+      if (c < 0) {
+        const amount = round2(-c * perClass);
+        return { level: 'owe', short: `Owes ${-c} class${c === -1 ? '' : 'es'}`, long: `Pack used up · owes ${-c} class${c === -1 ? '' : 'es'}${amount ? ' (~' + money(amount) + ')' : ''}`, amount };
+      }
+      if (c === 0) return { level: 'warn', short: 'Pack empty', long: 'Pack used up · needs a new pack next class', amount: 0 };
+      if (c <= 2) return { level: 'warn', short: `${c} left`, long: `${c} class${c === 1 ? '' : 'es'} left in pack`, amount: 0 };
+      return { level: 'ok', short: `${c} left`, long: `${c} classes left in pack`, amount: 0 };
+    }
+    return { level: 'unset', short: 'Plan not set', long: 'New fighter · set their plan on the Fighters tab', amount: 0 };
+  }
+
+  function pill(st) { return `<span class="pill ${st.level}">${esc(st.short)}</span>`; }
+
+  // ================= Check-ins =================
+  function checkIn(name) {
+    const k = ensureMember(db, name);
+    const m = db.members[k];
+    const before = status(m);
+    const day = dateKey();
+    db.checkins[day] = db.checkins[day] || [];
+    const existing = db.checkins[day].find(e => keyOf(e.name) === k);
+    if (existing) return { status: 'dup', entry: existing, key: k, before };
+
+    let charge = null;
+    if (m.plan === 'perclass') { m.balance = round2(m.balance + (m.fee || 0)); charge = { type: 'perclass', amount: m.fee || 0 }; }
+    else if (m.plan === 'pack') { m.classesLeft -= 1; charge = { type: 'pack' }; }
+
+    const entry = { name: m.name, time: new Date().toISOString(), charge };
+    db.checkins[day].push(entry);
+    save();
+    return { status: 'ok', entry, key: k, before };
+  }
+
+  function removeCheckIn(day, entry) {
+    const m = db.members[keyOf(entry.name)];
+    if (m && entry.charge) {
+      if (entry.charge.type === 'perclass') m.balance = round2(m.balance - entry.charge.amount);
+      if (entry.charge.type === 'pack') m.classesLeft += 1;
+    }
+    db.checkins[day] = (db.checkins[day] || []).filter(e => e !== entry);
+    if (!db.checkins[day].length) delete db.checkins[day];
+    save();
+  }
+
+  function memberStats() {
+    const s = {};
+    for (const [day, list] of Object.entries(db.checkins)) for (const e of list) {
+      const k = keyOf(e.name);
+      s[k] = s[k] || { n: 0, last: null };
+      s[k].n++;
+      if (!s[k].last || day > s[k].last) s[k].last = day;
+    }
+    return s;
+  }
+
+  // ================= Payments =================
+  function recordPayment(k, { amount, months = 1, packs = 1, note = '' }) {
+    const m = db.members[k];
+    const p = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      key: k, name: m.name, time: new Date().toISOString(), amount: round2(amount), plan: m.plan, note, effect: {}
+    };
+    if (m.plan === 'monthly') {
+      const prev = m.due;
+      m.due = addMonths(m.due || dateKey(), months);
+      p.effect = { months, prevDue: prev, newDue: m.due };
+    } else if (m.plan === 'perclass') {
+      m.balance = round2(m.balance - amount);
+      p.effect = { amount: p.amount };
+    } else if (m.plan === 'pack') {
+      const classes = packs * (m.packSize || 0);
+      m.classesLeft += classes;
+      p.effect = { classes };
+    }
+    db.payments.push(p);
+    save();
+  }
+
+  function deletePayment(id) {
+    const p = db.payments.find(x => x.id === id);
+    if (!p) return;
+    const m = db.members[p.key];
+    if (m && m.plan === p.plan) {
+      if (p.plan === 'monthly' && m.due) m.due = m.due === p.effect.newDue ? p.effect.prevDue : addMonths(m.due, -p.effect.months);
+      if (p.plan === 'perclass') m.balance = round2(m.balance + p.effect.amount);
+      if (p.plan === 'pack') m.classesLeft -= p.effect.classes;
+    }
+    db.payments = db.payments.filter(x => x !== p);
+    save();
+  }
+
+  // ================= Tabs =================
+  let activeTab = 'scan';
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  function showTab(t) {
+    activeTab = t;
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === 'tab-' + t));
+    renderAll();
+    window.scrollTo(0, 0);
+  }
+  function renderAll() { renderCheckins(); renderFighters(); renderData(); }
+
+  // ================= Check-in tab UI =================
+  const datePick = $('datePick');
+
+  function renderCheckins() {
+    const day = datePick.value || dateKey();
+    const entries = (db.checkins[day] || []).slice().sort((a, b) => a.time.localeCompare(b.time));
+    $('count').textContent = entries.length;
+    $('countLabel').textContent = day === dateKey() ? 'checked in today' : 'checked in on ' + fmtDateLong(day);
+
+    const list = $('list');
+    list.innerHTML = '';
+    if (!entries.length) list.innerHTML = '<li class="empty">No one yet.</li>';
+    for (const e of entries) {
+      const k = keyOf(e.name), m = db.members[k];
+      const li = document.createElement('li');
+      li.className = 'click';
+      li.innerHTML = `<div><span class="who">${esc(e.name)}</span><span class="when">${fmtTime(e.time)}</span></div>
+        <div>${m ? pill(status(m)) : ''}<button class="x" title="Remove">✕</button></div>`;
+      li.addEventListener('click', ev => {
+        if (ev.target.closest('.x')) {
+          if (confirm(`Remove ${e.name}'s check-in on ${fmtDateLong(day)}?` + (e.charge ? '\nTheir class charge will be undone too.' : ''))) {
+            removeCheckIn(day, e); renderAll();
+          }
+          return;
+        }
+        if (m) openEditor(k);
+      });
+      list.appendChild(li);
+    }
+
+    $('nameList').innerHTML = Object.values(db.members).map(m => `<option value="${esc(m.name)}">`).join('');
+  }
+
+  let bannerTimer, bannerKey = null;
+  const banner = $('banner'), camera = $('camera');
+  function flash(type, html, ms = 3000, key = null) {
+    banner.className = 'banner ' + type + (key ? ' tappable' : '');
     banner.innerHTML = html;
-    camera.classList.remove('ok', 'dup');
-    if (type === 'ok' || type === 'dup') camera.classList.add(type);
+    bannerKey = key;
+    camera.classList.remove('ok', 'dup', 'owe');
+    if (['ok', 'dup', 'owe'].includes(type)) camera.classList.add(type);
     clearTimeout(bannerTimer);
     bannerTimer = setTimeout(() => {
-      banner.className = 'banner';
-      banner.textContent = 'Ready to scan';
-      camera.classList.remove('ok', 'dup');
-    }, 3000);
+      banner.className = 'banner'; banner.textContent = 'Ready to scan'; bannerKey = null;
+      camera.classList.remove('ok', 'dup', 'owe');
+    }, ms);
   }
-  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  banner.addEventListener('click', () => { if (bannerKey) openEditor(bannerKey); });
 
-  // ---------- Feedback ----------
+  // Shows the scan or manual-add result, including fee status.
+  function announce(result, how) {
+    const m = db.members[result.key], st = status(m), name = esc(m.name);
+    // A per-class fighter who was paid up only owes for today's class: collect it, no alarm.
+    const justToday = m.plan === 'perclass' && result.status === 'ok' && result.before.level !== 'owe';
+    const owes = st.level === 'owe' && !justToday;
+    const feeLine = owes ? `<span class="owe-line">⚠ ${esc(st.long)}</span>`
+      : justToday && m.balance > 0.004 ? `<small>Collect ${money(m.balance)} for today's class</small>`
+      : `<small>${esc(st.long)}</small>`;
+    if (result.status === 'ok') {
+      const type = owes ? 'owe' : st.level === 'unset' ? 'info' : 'ok';
+      flash(type, `✓ ${name}<small>${how} ${fmtTime(result.entry.time)}</small>${feeLine}`, owes ? 6000 : 3500, result.key);
+      if (owes) { beep(660, 120); setTimeout(() => beep(440, 260), 160); buzz([250, 100, 250]); }
+      else { beep(880, 150); buzz(150); }
+    } else {
+      flash(owes ? 'owe' : 'dup', `${name}<small>Already checked in at ${fmtTime(result.entry.time)}</small>${owes ? feeLine : ''}`, owes ? 6000 : 3000, result.key);
+      beep(520, 120); buzz([60, 60, 60]);
+    }
+    datePick.value = dateKey();
+    renderAll();
+  }
+
+  // Sound and vibration
   let audioCtx;
   function beep(freq = 880, ms = 150) {
     try {
@@ -222,14 +552,15 @@
   }
   const buzz = p => { if (navigator.vibrate) navigator.vibrate(p); };
 
-  // ---------- Scanning ----------
+  // Scanning
+  const video = $('video'), canvas = $('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   let lastText = '', lastTime = 0;
 
   function handleCode(text) {
     const now = Date.now();
     if (text === lastText && now - lastTime < SAME_CODE_COOLDOWN_MS) return;
     lastText = text; lastTime = now;
-
     if (!text.startsWith(PREFIX)) {
       flash('err', 'Not a check-in code');
       beep(220, 250); buzz([80, 60, 80]);
@@ -237,22 +568,11 @@
     }
     const name = norm(text.slice(PREFIX.length));
     if (!name) return;
-
-    const { status, entry } = checkIn(name);
-    if (status === 'ok') {
-      flash('ok', `✓ ${esc(name)}<small>Checked in at ${fmtTime(entry.time)}</small>`);
-      beep(880, 150); buzz(150);
-    } else {
-      flash('dup', `${esc(name)}<small>Already checked in at ${fmtTime(entry.time)}</small>`);
-      beep(520, 120); buzz([60, 60, 60]);
-    }
-    datePick.value = dateKey();
-    render();
+    announce(checkIn(name), 'Checked in at');
   }
 
   function tick() {
-    if (video.readyState === video.HAVE_ENOUGH_DATA) {
-      // Downscale for speed.
+    if (activeTab === 'scan' && !editorOpen && video.readyState === video.HAVE_ENOUGH_DATA) {
       const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
       canvas.width = Math.round(video.videoWidth * scale);
       canvas.height = Math.round(video.videoHeight * scale);
@@ -264,7 +584,7 @@
     requestAnimationFrame(tick);
   }
 
-  document.getElementById('startBtn').addEventListener('click', async () => {
+  $('startBtn').addEventListener('click', async () => {
     beep(1, 1); // unlock audio on iOS with the user's tap
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       flash('err', 'Camera not available<small>Open this page over https:// (or localhost)</small>');
@@ -272,67 +592,372 @@
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
       });
       video.srcObject = stream;
       await video.play();
-      document.getElementById('startOverlay').style.display = 'none';
+      $('startOverlay').style.display = 'none';
       requestAnimationFrame(tick);
     } catch (err) {
       flash('err', 'Could not start camera<small>' + esc(err.message || String(err)) + '</small>');
     }
   });
 
-  // ---------- Manual add ----------
-  document.getElementById('manualForm').addEventListener('submit', e => {
+  $('manualForm').addEventListener('submit', e => {
     e.preventDefault();
-    const input = document.getElementById('manualName');
-    const name = norm(input.value);
+    const name = norm($('manualName').value);
     if (!name) return;
-    const { status, entry } = checkIn(name);
-    flash(status, status === 'ok'
-      ? `✓ ${esc(name)}<small>Added manually</small>`
-      : `${esc(name)}<small>Already checked in at ${fmtTime(entry.time)}</small>`);
-    input.value = '';
-    datePick.value = dateKey();
-    render();
+    $('manualName').value = '';
+    announce(checkIn(name), 'Added manually at');
   });
 
-  // ---------- Export / totals ----------
-  document.getElementById('exportBtn').addEventListener('click', () => {
-    const log = loadLog();
-    const rows = [['Date', 'Name', 'Time']];
-    Object.keys(log).sort().forEach(d =>
-      log[d].forEach(e => rows.push([d, e.name, fmtTime(e.time)])));
-    if (rows.length === 1) { alert('No check-ins recorded yet.'); return; }
-    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  datePick.addEventListener('change', renderCheckins);
+
+  // ================= Fighters tab UI =================
+  const levelOrder = { owe: 0, warn: 1, unset: 2, ok: 3 };
+
+  function renderFighters() {
+    const stats = memberStats();
+    const q = $('search').value.trim().toLowerCase();
+    const all = Object.entries(db.members).map(([k, m]) => ({ k, m, st: status(m), s: stats[k] || { n: 0, last: null } }));
+    const owing = all.filter(x => x.st.level === 'owe');
+    $('sumFighters').textContent = all.length;
+    $('sumOwing').textContent = owing.length;
+    $('sumOwed').textContent = money(owing.reduce((t, x) => t + (x.st.amount || 0), 0));
+
+    const month = dateKey().slice(0, 7);
+    const collected = db.payments.filter(p => dateKey(new Date(p.time)).slice(0, 7) === month).reduce((t, p) => t + p.amount, 0);
+    $('sumCollected').textContent = `Collected this month: ${money(collected)}`;
+
+    const rows = all
+      .filter(x => !q || x.m.name.toLowerCase().includes(q))
+      .sort((a, b) => levelOrder[a.st.level] - levelOrder[b.st.level] || a.m.name.localeCompare(b.m.name));
+
+    const list = $('fighterList');
+    list.innerHTML = '';
+    if (!rows.length) list.innerHTML = `<li class="empty">${all.length ? 'No matches.' : 'No fighters yet. They are added automatically the first time they check in.'}</li>`;
+    for (const x of rows) {
+      const li = document.createElement('li');
+      li.className = 'click';
+      li.innerHTML = `<div><div class="who">${esc(x.m.name)}</div>
+        <div class="muted">${PLAN_NAMES[x.m.plan] || ''} · ${x.s.n} class${x.s.n === 1 ? '' : 'es'}${x.s.last ? ' · last ' + fmtDate(x.s.last) : ''}</div></div>
+        ${pill(x.st)}`;
+      li.addEventListener('click', () => openEditor(x.k));
+      list.appendChild(li);
+    }
+  }
+
+  $('search').addEventListener('input', renderFighters);
+  $('addFighterBtn').addEventListener('click', () => {
+    const name = norm(prompt('Fighter\'s full name (spell it the same as on their QR code):') || '');
+    if (!name) return;
+    const k = ensureMember(db, name);
+    save();
+    renderFighters();
+    openEditor(k);
+  });
+
+  // ================= Fighter editor =================
+  let editorOpen = false, editKey = null;
+  const overlay = $('editor'), sheet = $('sheet');
+
+  function closeEditor() { overlay.classList.remove('open'); editorOpen = false; editKey = null; renderAll(); }
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeEditor(); });
+
+  function openEditor(k) {
+    const m = db.members[k];
+    if (!m) return;
+    editKey = k; editorOpen = true;
+    const st = status(m), s = memberStats()[k] || { n: 0, last: null };
+    const pays = db.payments.filter(p => p.key === k).sort((a, b) => b.time.localeCompare(a.time));
+
+    sheet.innerHTML = `
+      <div class="sheet-head"><h2>${esc(m.name)}</h2><button class="secondary small" id="edClose">Close</button></div>
+      <div class="status-line">${pill(st)} <span class="muted">${esc(st.long)}</span></div>
+      <div class="muted" style="margin-top:6px">${s.n} class${s.n === 1 ? '' : 'es'} attended${s.last ? ' · last seen ' + fmtDateLong(s.last) : ''}</div>
+
+      <div class="box">
+        <h3>Plan</h3>
+        <select id="edPlan">
+          ${Object.entries(PLAN_NAMES).map(([v, l]) => `<option value="${v}" ${m.plan === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+        <div id="edFields"></div>
+        <label>Notes</label>
+        <textarea id="edNotes" rows="2" placeholder="Phone, emergency contact, anything">${esc(m.notes || '')}</textarea>
+        <div class="btns one"><button id="edSave">Save</button></div>
+      </div>
+
+      <div class="box">
+        <h3>Record a payment</h3>
+        <div id="edPay"></div>
+        <label>Note (optional)</label>
+        <input id="pNote" placeholder="e.g. cash, Venmo">
+        <div class="btns one"><button id="edPayBtn">Record payment</button></div>
+      </div>
+
+      <div class="box">
+        <h3>Payment history</h3>
+        <ul id="edPays">${pays.length ? pays.map(p => `
+          <li><div><span class="who">${money(p.amount)}</span><span class="when">${fmtDateLong(dateKey(new Date(p.time)))}</span>
+            <div class="muted">${esc(payDesc(p))}${p.note ? ' · ' + esc(p.note) : ''}</div></div>
+            <button class="x" data-pay="${esc(p.id)}" title="Delete payment">✕</button></li>`).join('')
+          : '<li class="empty">No payments yet.</li>'}</ul>
+      </div>
+
+      <div class="btns one"><button class="danger" id="edDelete">Delete fighter</button></div>`;
+
+    const planSel = $('edPlan');
+    const drawPlan = () => { drawFields(planSel.value, m); drawPayForm(planSel.value, m); };
+    planSel.addEventListener('change', drawPlan);
+    drawPlan();
+
+    $('edClose').onclick = closeEditor;
+    $('edSave').onclick = () => { applyEditor(m); save(); openEditor(k); };
+    $('edPayBtn').onclick = () => {
+      applyEditor(m);
+      const amount = num($('pAmount').value);
+      const opts = { amount, note: $('pNote').value.trim() };
+      if (m.plan === 'monthly') opts.months = Math.max(1, Math.round(num($('pMonths').value, 1)));
+      if (m.plan === 'pack') opts.packs = Math.max(1, Math.round(num($('pPacks').value, 1)));
+      recordPayment(k, opts);
+      beep(880, 100);
+      openEditor(k);
+    };
+    sheet.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => {
+      if (!confirm('Delete this payment? What it paid for will be undone.')) return;
+      deletePayment(b.dataset.pay);
+      openEditor(k);
+    });
+    $('edDelete').onclick = () => {
+      if (!confirm(`Delete ${m.name}? Their check-in and payment history is kept, but their plan and balance are removed.`)) return;
+      delete db.members[k];
+      save();
+      closeEditor();
+    };
+
+    overlay.classList.add('open');
+    overlay.scrollTop = 0;
+  }
+
+  function payDesc(p) {
+    if (p.plan === 'monthly') return `${p.effect.months} month${p.effect.months === 1 ? '' : 's'} · paid to ${fmtDate(p.effect.newDue)}`;
+    if (p.plan === 'pack') return `${p.effect.classes} classes`;
+    if (p.plan === 'perclass') return 'Per-class balance';
+    return 'Payment';
+  }
+
+  // Plan-specific fields; values come from the fighter, or the defaults in Settings.
+  function drawFields(plan, m) {
+    const same = plan === m.plan, f = $('edFields');
+    if (plan === 'monthly') {
+      f.innerHTML = `<div class="grid2">
+        <div><label>Monthly fee</label><input id="fFee" type="number" min="0" step="0.01" inputmode="decimal" value="${same ? m.fee : S().monthlyFee}"></div>
+        <div><label>Next payment due</label><input id="fDue" type="date" value="${(same && m.due) || ''}"></div></div>
+        <div class="muted" style="margin-top:6px">Leave the due date blank if they haven't paid yet. Recording a payment moves it forward.</div>`;
+    } else if (plan === 'perclass') {
+      f.innerHTML = `<div class="grid2">
+        <div><label>Fee per class</label><input id="fFee" type="number" min="0" step="0.01" inputmode="decimal" value="${same ? m.fee : S().classFee}"></div>
+        <div><label>Currently owes</label><input id="fBal" type="number" step="0.01" inputmode="decimal" value="${same ? m.balance : 0}"></div></div>
+        <div class="muted" style="margin-top:6px">Each check-in adds the fee. Payments take it off. A negative number means they have credit.</div>`;
+    } else if (plan === 'pack') {
+      f.innerHTML = `<div class="grid2">
+        <div><label>Classes per pack</label><input id="fSize" type="number" min="1" step="1" inputmode="numeric" value="${same ? m.packSize : S().packSize}"></div>
+        <div><label>Pack price</label><input id="fPrice" type="number" min="0" step="0.01" inputmode="decimal" value="${same ? m.packPrice : S().packPrice}"></div>
+        <div><label>Classes left</label><input id="fLeft" type="number" step="1" inputmode="numeric" value="${same ? m.classesLeft : 0}"></div></div>
+        <div class="muted" style="margin-top:6px">Each check-in uses one class. Below zero means they owe classes.</div>`;
+    } else {
+      f.innerHTML = `<div class="muted" style="margin-top:6px">Choose a plan to start tracking what they owe.</div>`;
+    }
+  }
+
+  function drawPayForm(plan, m) {
+    const p = $('edPay'), same = plan === m.plan;
+    const fee = () => num(($('fFee') || {}).value);
+    if (plan === 'monthly') {
+      p.innerHTML = `<div class="grid2">
+        <div><label>Months paid</label><input id="pMonths" type="number" min="1" step="1" value="1" inputmode="numeric"></div>
+        <div><label>Amount</label><input id="pAmount" type="number" min="0" step="0.01" inputmode="decimal"></div></div>`;
+      const upd = () => $('pAmount').value = round2(fee() * Math.max(1, num($('pMonths').value, 1)));
+      $('pMonths').addEventListener('input', upd); $('fFee').addEventListener('input', upd); upd();
+    } else if (plan === 'pack') {
+      p.innerHTML = `<div class="grid2">
+        <div><label>Packs bought</label><input id="pPacks" type="number" min="1" step="1" value="1" inputmode="numeric"></div>
+        <div><label>Amount</label><input id="pAmount" type="number" min="0" step="0.01" inputmode="decimal"></div></div>`;
+      const upd = () => $('pAmount').value = round2(num($('fPrice').value) * Math.max(1, num($('pPacks').value, 1)));
+      $('pPacks').addEventListener('input', upd); $('fPrice').addEventListener('input', upd); upd();
+    } else {
+      const owed = plan === 'perclass' && same && m.balance > 0 ? m.balance : (plan === 'perclass' ? fee() : '');
+      p.innerHTML = `<label>Amount</label><input id="pAmount" type="number" min="0" step="0.01" inputmode="decimal" value="${owed}">`;
+    }
+  }
+
+  function applyEditor(m) {
+    const plan = $('edPlan').value;
+    m.plan = plan;
+    m.notes = $('edNotes').value.trim();
+    if (plan === 'monthly') { m.fee = num($('fFee').value); m.due = $('fDue').value || null; }
+    if (plan === 'perclass') { m.fee = num($('fFee').value); m.balance = round2(num($('fBal').value)); }
+    if (plan === 'pack') {
+      m.packSize = Math.max(1, Math.round(num($('fSize').value, 1)));
+      m.packPrice = num($('fPrice').value);
+      m.classesLeft = Math.round(num($('fLeft').value));
+    }
+  }
+
+  // ================= Data tab =================
+  const settingInputs = {
+    setCurrency: ['currency', v => v.trim()],
+    setMonthly: ['monthlyFee', v => num(v)],
+    setClass: ['classFee', v => num(v)],
+    setPackSize: ['packSize', v => Math.max(1, Math.round(num(v, 10)))],
+    setPackPrice: ['packPrice', v => num(v)],
+    setWarnDays: ['warnDays', v => Math.max(0, Math.round(num(v, 5)))],
+    setEmail: ['email', v => v.trim()]
+  };
+  for (const [id, [field, parse]] of Object.entries(settingInputs)) {
+    $(id).addEventListener('change', e => { S()[field] = parse(e.target.value); save(); renderAll(); });
+  }
+
+  function renderData() {
+    for (const [id, [field]] of Object.entries(settingInputs)) if (document.activeElement !== $(id)) $(id).value = S()[field] ?? '';
+    const lb = S().lastBackup, el = $('lastBackup');
+    const hasData = Object.keys(db.checkins).length || db.payments.length;
+    if (!lb) { el.textContent = 'No backup made yet.'; el.classList.toggle('alert', !!hasData); return; }
+    const days = daysBetween(dateKey(new Date(lb)), dateKey());
+    el.textContent = `Last backup: ${days === 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago'} (${fmtDateLong(dateKey(new Date(lb)))})`;
+    el.classList.toggle('alert', days > 7);
+  }
+
+  // Files
+  function download(filename, text, type) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = `boxing-attendance-${dateKey()}.csv`;
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = filename;
     document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  const csv = rows => rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const stamp = () => dateKey();
+
+  function backupJSON() { return JSON.stringify(Object.assign({ exportedAt: new Date().toISOString() }, db), null, 2); }
+  function markBackup() { S().lastBackup = new Date().toISOString(); save(); renderData(); }
+  function saveBackupFile() { download(`boxing-backup-${stamp()}.json`, backupJSON(), 'application/json'); markBackup(); }
+
+  function attendanceCSV() {
+    const rows = [['Date', 'Name', 'Time', 'Charge']];
+    for (const d of Object.keys(db.checkins).sort())
+      for (const e of db.checkins[d].slice().sort((a, b) => a.time.localeCompare(b.time)))
+        rows.push([d, e.name, fmtTime(e.time), e.charge ? (e.charge.type === 'pack' ? '1 pack class' : money(e.charge.amount)) : '']);
+    return csv(rows);
+  }
+  function paymentsCSV() {
+    const rows = [['Date', 'Name', 'Amount', 'Plan', 'Covers', 'Note']];
+    for (const p of db.payments.slice().sort((a, b) => a.time.localeCompare(b.time)))
+      rows.push([dateKey(new Date(p.time)), p.name, round2(p.amount), PLAN_NAMES[p.plan] || p.plan, payDesc(p), p.note]);
+    return csv(rows);
+  }
+  function fightersCSV() {
+    const stats = memberStats();
+    const rows = [['Name', 'Plan', 'Status', 'Amount owed', 'Next due', 'Balance', 'Classes left', 'Classes attended', 'Last seen', 'Notes']];
+    for (const [k, m] of Object.entries(db.members).sort((a, b) => a[1].name.localeCompare(b[1].name))) {
+      const st = status(m), s = stats[k] || { n: 0, last: '' };
+      rows.push([m.name, PLAN_NAMES[m.plan], st.long, st.level === 'owe' ? round2(st.amount || 0) : 0,
+        m.plan === 'monthly' ? m.due || '' : '', m.plan === 'perclass' ? m.balance : '', m.plan === 'pack' ? m.classesLeft : '',
+        s.n, s.last || '', m.notes]);
+    }
+    return csv(rows);
+  }
+
+  function summaryText() {
+    const today = dateKey();
+    const todays = (db.checkins[today] || []).map(e => e.name);
+    const owing = Object.values(db.members).map(m => ({ m, st: status(m) })).filter(x => x.st.level === 'owe')
+      .sort((a, b) => a.m.name.localeCompare(b.m.name));
+    const lines = [
+      `Boxing check-in report: ${fmtDateLong(today)}`, '',
+      `Checked in today (${todays.length}): ${todays.join(', ') || 'nobody yet'}`, '',
+      `Fighters who owe (${owing.length}):`,
+      ...(owing.length ? owing.map(x => `  • ${x.m.name}: ${x.st.long}`) : ['  Nobody']),
+      '', `Total owed: ${money(owing.reduce((t, x) => t + (x.st.amount || 0), 0))}`,
+      `Fighters on file: ${Object.keys(db.members).length} · Check-ins logged: ${Object.values(db.checkins).reduce((t, d) => t + d.length, 0)} · Payments logged: ${db.payments.length}`
+    ];
+    return lines.join('\n');
+  }
+
+  async function shareBackup() {
+    const json = backupJSON();
+    const text = summaryText();
+    const title = `Boxing check-in backup ${stamp()}`;
+    const variants = [
+      [new File([json], `boxing-backup-${stamp()}.json`, { type: 'application/json' }), new File([attendanceCSV()], `attendance-${stamp()}.csv`, { type: 'text/csv' })],
+      [new File([json], `boxing-backup-${stamp()}.json`, { type: 'text/plain' })]
+    ];
+    for (const files of variants) {
+      if (navigator.canShare && navigator.canShare({ files })) {
+        try {
+          await navigator.share({ files, title, text });
+          markBackup();
+          return;
+        } catch (e) {
+          if (e.name === 'AbortError') return;   // user closed the share sheet
+        }
+      }
+    }
+    // Fallback: save the file and open an email with the report. The file must be attached by hand.
+    saveBackupFile();
+    const body = text + '\n\n(The backup file was just saved to this device. Attach it to this email.)';
+    location.href = `mailto:${encodeURIComponent(S().email || '')}?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  }
+
+  $('shareBtn').addEventListener('click', shareBackup);
+  $('downloadBtn').addEventListener('click', saveBackupFile);
+  $('csvAttendance').addEventListener('click', () => download(`attendance-${stamp()}.csv`, attendanceCSV(), 'text/csv'));
+  $('csvPayments').addEventListener('click', () => download(`payments-${stamp()}.csv`, paymentsCSV(), 'text/csv'));
+  $('csvFighters').addEventListener('click', () => download(`fighters-${stamp()}.csv`, fightersCSV(), 'text/csv'));
+
+  const counts = d => `${Object.keys(d.members).length} fighters, ${Object.values(d.checkins).reduce((t, x) => t + x.length, 0)} check-ins, ${d.payments.length} payments`;
+
+  $('restoreBtn').addEventListener('click', () => $('restoreFile').click());
+  $('restoreFile').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    let data, raw;
+    try { raw = JSON.parse(await file.text()); data = normalize(raw); }
+    catch { alert('That file is not a check-in backup.'); return; }
+    const when = raw.exportedAt ? ' from ' + fmtDateLong(dateKey(new Date(raw.exportedAt))) : '';
+    if (!confirm(`Restore backup${when}?\n\nBackup: ${counts(data)}\nNow on this phone: ${counts(db)}\n\nEverything on this phone will be replaced.`)) return;
+    data.settings.lastBackup = db.settings.lastBackup;
+    db = data;
+    save();
+    renderAll();
+    alert('Backup restored.');
   });
 
-  document.getElementById('rosterBtn').addEventListener('click', () => {
-    const roster = document.getElementById('roster');
-    if (roster.style.display !== 'none') { roster.style.display = 'none'; return; }
-    const log = loadLog();
-    const totals = {};
-    Object.values(log).forEach(day => day.forEach(e => {
-      const k = e.name.toLowerCase();
-      totals[k] = totals[k] || { name: e.name, n: 0 };
-      totals[k].n++;
-    }));
-    const sorted = Object.values(totals).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
-    roster.innerHTML = sorted.length
-      ? sorted.map(t => `<li><span class="who">${esc(t.name)}</span><span>${t.n} class${t.n === 1 ? '' : 'es'}</span></li>`).join('')
-      : '<li class="empty">No check-ins recorded yet.</li>';
-    roster.style.display = 'block';
+  $('clearLogBtn').addEventListener('click', () => {
+    if (!confirm('Start a fresh log?\n\nAll check-ins and payment history will be cleared. Fighters, their plans and what they currently owe are kept.\n\nA backup file will be saved first.')) return;
+    saveBackupFile();
+    db.checkins = {};
+    db.payments = [];
+    save();
+    renderAll();
   });
 
-  datePick.addEventListener('change', render);
+  $('eraseAllBtn').addEventListener('click', () => {
+    if (!confirm('Erase EVERYTHING?\n\nAll fighters, plans, check-ins, payments and settings will be deleted from this phone.\n\nA backup file will be saved first.')) return;
+    if (prompt('Type ERASE to confirm.') !== 'ERASE') return;
+    saveBackupFile();
+    const lastBackup = db.settings.lastBackup;
+    db = defaultData();
+    db.settings.lastBackup = lastBackup;
+    save();
+    localStorage.removeItem(OLD_KEY);
+    renderAll();
+  });
+
+  // ================= Start =================
   datePick.value = dateKey();
-  render();
+  renderAll();
 </script>
 </body>
 </html>

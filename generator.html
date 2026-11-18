@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boxing Class – Get Your Check-In Code</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #111; color: #f5f5f5;
+    display: flex; justify-content: center; align-items: flex-start;
+    padding: 24px 16px;
+  }
+  .card {
+    width: 100%; max-width: 420px;
+    background: #1c1c1c; border-radius: 16px; padding: 24px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.5);
+  }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  h1 span { color: #e63946; }
+  p.sub { margin: 0 0 20px; color: #aaa; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input {
+    width: 100%; padding: 14px; font-size: 1.1rem;
+    border-radius: 10px; border: 2px solid #333; background: #0d0d0d; color: #fff;
+  }
+  input:focus { outline: none; border-color: #e63946; }
+  button {
+    width: 100%; margin-top: 12px; padding: 14px; font-size: 1.05rem; font-weight: 700;
+    border: none; border-radius: 10px; cursor: pointer;
+    background: #e63946; color: #fff;
+  }
+  button.secondary { background: #333; }
+  button:disabled { opacity: .5; cursor: default; }
+  #result { display: none; margin-top: 24px; text-align: center; }
+  #qr {
+    display: inline-block; background: #fff; padding: 16px; border-radius: 12px;
+  }
+  #qr img, #qr canvas { display: block; width: 260px; height: 260px; }
+  .name-tag { margin-top: 12px; font-size: 1.3rem; font-weight: 700; }
+  .hint { margin-top: 8px; color: #aaa; font-size: .9rem; }
+  .row { display: flex; gap: 10px; }
+  .row button { flex: 1; }
+  @media print {
+    body { background: #fff; color: #000; }
+    .card { box-shadow: none; background: #fff; }
+    .no-print { display: none !important; }
+    #result { display: block !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="no-print">
+      <h1>🥊 <span>Check-In</span> Code</h1>
+      <p class="sub">Enter your name to get your personal QR code. Show it at the start of every class.</p>
+      <form id="form">
+        <label for="name">Your full name</label>
+        <input id="name" type="text" autocomplete="name" placeholder="e.g. Jordan Smith" maxlength="60" required>
+        <button type="submit">Generate my code</button>
+      </form>
+    </div>
+
+    <div id="result">
+      <div id="qr"></div>
+      <div class="name-tag" id="nameTag"></div>
+      <div class="hint no-print">Save this image or screenshot it so you have it ready at class.</div>
+      <div class="row no-print">
+        <button id="download">Save image</button>
+        <button id="print" class="secondary">Print</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // Every code starts with this prefix so the scanner ignores unrelated QR codes.
+  const PREFIX = 'BOXCHECKIN:';
+  const STORAGE_KEY = 'boxcheckin_name';
+
+  const form = document.getElementById('form');
+  const nameInput = document.getElementById('name');
+  const qrEl = document.getElementById('qr');
+  const result = document.getElementById('result');
+  const nameTag = document.getElementById('nameTag');
+
+  function cleanName(s) {
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  function generate(name) {
+    qrEl.innerHTML = '';
+    new QRCode(qrEl, {
+      text: PREFIX + name,
+      width: 512,
+      height: 512,
+      colorDark: '#000000',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+    nameTag.textContent = name;
+    result.style.display = 'block';
+    localStorage.setItem(STORAGE_KEY, name);
+  }
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = cleanName(nameInput.value);
+    if (!name) return;
+    generate(name);
+  });
+
+  // Build a PNG with the QR code plus the name underneath.
+  document.getElementById('download').addEventListener('click', () => {
+    const src = qrEl.querySelector('canvas');
+    if (!src) return;
+    const name = nameTag.textContent;
+    const pad = 40, qrSize = 512, textH = 80;
+    const out = document.createElement('canvas');
+    out.width = qrSize + pad * 2;
+    out.height = qrSize + pad * 2 + textH;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(src, pad, pad, qrSize, qrSize);
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 40px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(name, out.width / 2, qrSize + pad + 55, out.width - pad * 2);
+
+    const a = document.createElement('a');
+    a.download = 'checkin-' + name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.png';
+    a.href = out.toDataURL('image/png');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+
+  document.getElementById('print').addEventListener('click', () => window.print());
+
+  // Remember the last name on this device so boxers can reopen their code quickly.
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    nameInput.value = saved;
+    generate(saved);
+  }
+</script>
+</body>
+</html>

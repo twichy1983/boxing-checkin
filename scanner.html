@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boxing Class – Check-In Scanner</title>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #111; color: #f5f5f5;
+  }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 16px; }
+  h1 { margin: 4px 0 12px; font-size: 1.4rem; }
+  h1 span { color: #e63946; }
+
+  .camera {
+    position: relative; width: 100%; aspect-ratio: 1 / 1;
+    background: #000; border-radius: 16px; overflow: hidden;
+  }
+  video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .frame {
+    position: absolute; inset: 15%;
+    border: 4px solid rgba(255,255,255,.7); border-radius: 18px;
+    pointer-events: none; transition: border-color .15s;
+  }
+  .camera.ok .frame { border-color: #2ecc71; }
+  .camera.dup .frame { border-color: #f1c40f; }
+  .start-overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 20px;
+  }
+  .start-overlay p { color: #aaa; margin: 0; }
+
+  .banner {
+    margin-top: 12px; padding: 16px; border-radius: 12px; text-align: center;
+    font-size: 1.25rem; font-weight: 700; background: #222; min-height: 60px;
+    transition: background .15s;
+  }
+  .banner.ok  { background: #1e8449; }
+  .banner.dup { background: #9a7d0a; }
+  .banner.err { background: #922b21; }
+  .banner small { display: block; font-size: .85rem; font-weight: 400; opacity: .85; }
+
+  button {
+    padding: 12px 16px; font-size: 1rem; font-weight: 700;
+    border: none; border-radius: 10px; cursor: pointer; background: #e63946; color: #fff;
+  }
+  button.secondary { background: #333; }
+  button.small { padding: 6px 10px; font-size: .85rem; }
+
+  .section { margin-top: 20px; background: #1c1c1c; border-radius: 16px; padding: 16px; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .count { font-size: 2rem; font-weight: 800; color: #e63946; }
+  input[type=date], input[type=text] {
+    padding: 10px; font-size: 1rem; border-radius: 8px;
+    border: 2px solid #333; background: #0d0d0d; color: #fff;
+  }
+  input[type=text] { flex: 1; min-width: 0; }
+  ul { list-style: none; margin: 12px 0 0; padding: 0; }
+  li {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 4px; border-bottom: 1px solid #2a2a2a;
+  }
+  li:last-child { border-bottom: none; }
+  li .who { font-weight: 600; }
+  li .when { color: #aaa; font-size: .9rem; margin-left: 8px; }
+  li button { background: transparent; color: #888; font-size: 1.1rem; padding: 4px 8px; }
+  .empty { color: #777; text-align: center; padding: 16px 0; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  .row.wrapbtns { flex-wrap: wrap; }
+  .row.wrapbtns button { flex: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🥊 <span>Check-In</span> Scanner</h1>
+
+  <div class="camera" id="camera">
+    <video id="video" playsinline muted></video>
+    <div class="frame"></div>
+    <div class="start-overlay" id="startOverlay">
+      <button id="startBtn">Start camera</button>
+      <p>Point the camera at a boxer's check-in code.</p>
+    </div>
+  </div>
+
+  <div class="banner" id="banner">Ready to scan</div>
+
+  <div class="section">
+    <div class="section-head">
+      <div>
+        <div class="count" id="count">0</div>
+        <div id="countLabel">checked in today</div>
+      </div>
+      <input type="date" id="datePick">
+    </div>
+    <ul id="list"></ul>
+
+    <form class="row" id="manualForm">
+      <input type="text" id="manualName" placeholder="Forgot their code? Add name">
+      <button type="submit" class="secondary">Add</button>
+    </form>
+  </div>
+
+  <div class="section">
+    <div class="row wrapbtns" style="margin-top:0">
+      <button class="secondary" id="exportBtn">Export all (CSV)</button>
+      <button class="secondary" id="rosterBtn">Attendance totals</button>
+    </div>
+    <ul id="roster" style="display:none"></ul>
+  </div>
+</div>
+
+<canvas id="canvas" hidden></canvas>
+
+<script>
+  const PREFIX = 'BOXCHECKIN:';
+  const STORAGE_KEY = 'boxcheckin_log';   // { "YYYY-MM-DD": [ {name, time}, ... ] }
+  const SAME_CODE_COOLDOWN_MS = 4000;
+
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const camera = document.getElementById('camera');
+  const banner = document.getElementById('banner');
+  const datePick = document.getElementById('datePick');
+  const list = document.getElementById('list');
+  const countEl = document.getElementById('count');
+  const countLabel = document.getElementById('countLabel');
+
+  // ---------- Storage ----------
+  function loadLog() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+    catch { return {}; }
+  }
+  function saveLog(log) { localStorage.setItem(STORAGE_KEY, JSON.stringify(log)); }
+
+  function dateKey(d = new Date()) {
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+  function fmtTime(iso) {
+    return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+  const norm = s => s.replace(/\s+/g, ' ').trim();
+
+  // Returns 'ok' if newly checked in, 'dup' if already in today's list.
+  function checkIn(name) {
+    const log = loadLog();
+    const key = dateKey();
+    log[key] = log[key] || [];
+    const existing = log[key].find(e => e.name.toLowerCase() === name.toLowerCase());
+    if (existing) return { status: 'dup', entry: existing };
+    const entry = { name, time: new Date().toISOString() };
+    log[key].push(entry);
+    saveLog(log);
+    return { status: 'ok', entry };
+  }
+
+  // ---------- UI ----------
+  function render() {
+    const key = datePick.value || dateKey();
+    const entries = (loadLog()[key] || []).slice().sort((a, b) => a.time.localeCompare(b.time));
+    countEl.textContent = entries.length;
+    countLabel.textContent = key === dateKey() ? 'checked in today' : 'checked in on ' +
+      new Date(key + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+
+    list.innerHTML = '';
+    if (!entries.length) {
+      list.innerHTML = '<li class="empty">No one yet.</li>';
+      return;
+    }
+    entries.forEach(e => {
+      const li = document.createElement('li');
+      const left = document.createElement('div');
+      const who = document.createElement('span'); who.className = 'who'; who.textContent = e.name;
+      const when = document.createElement('span'); when.className = 'when'; when.textContent = fmtTime(e.time);
+      left.append(who, when);
+      const del = document.createElement('button');
+      del.textContent = '✕'; del.title = 'Remove';
+      del.onclick = () => {
+        if (!confirm(`Remove ${e.name} from ${key}?`)) return;
+        const log = loadLog();
+        log[key] = (log[key] || []).filter(x => !(x.name === e.name && x.time === e.time));
+        if (!log[key].length) delete log[key];
+        saveLog(log);
+        render();
+      };
+      li.append(left, del);
+      list.appendChild(li);
+    });
+  }
+
+  let bannerTimer;
+  function flash(type, html) {
+    banner.className = 'banner ' + type;
+    banner.innerHTML = html;
+    camera.classList.remove('ok', 'dup');
+    if (type === 'ok' || type === 'dup') camera.classList.add(type);
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => {
+      banner.className = 'banner';
+      banner.textContent = 'Ready to scan';
+      camera.classList.remove('ok', 'dup');
+    }, 3000);
+  }
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ---------- Feedback ----------
+  let audioCtx;
+  function beep(freq = 880, ms = 150) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = freq; o.connect(g); g.connect(audioCtx.destination);
+      g.gain.setValueAtTime(0.2, audioCtx.currentTime);
+      o.start(); o.stop(audioCtx.currentTime + ms / 1000);
+    } catch {}
+  }
+  const buzz = p => { if (navigator.vibrate) navigator.vibrate(p); };
+
+  // ---------- Scanning ----------
+  let lastText = '', lastTime = 0;
+
+  function handleCode(text) {
+    const now = Date.now();
+    if (text === lastText && now - lastTime < SAME_CODE_COOLDOWN_MS) return;
+    lastText = text; lastTime = now;
+
+    if (!text.startsWith(PREFIX)) {
+      flash('err', 'Not a check-in code');
+      beep(220, 250); buzz([80, 60, 80]);
+      return;
+    }
+    const name = norm(text.slice(PREFIX.length));
+    if (!name) return;
+
+    const { status, entry } = checkIn(name);
+    if (status === 'ok') {
+      flash('ok', `✓ ${esc(name)}<small>Checked in at ${fmtTime(entry.time)}</small>`);
+      beep(880, 150); buzz(150);
+    } else {
+      flash('dup', `${esc(name)}<small>Already checked in at ${fmtTime(entry.time)}</small>`);
+      beep(520, 120); buzz([60, 60, 60]);
+    }
+    datePick.value = dateKey();
+    render();
+  }
+
+  function tick() {
+    if (video.readyState === video.HAVE_ENOUGH_DATA) {
+      // Downscale for speed.
+      const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+      if (code && code.data) handleCode(code.data);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  document.getElementById('startBtn').addEventListener('click', async () => {
+    beep(1, 1); // unlock audio on iOS with the user's tap
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      flash('err', 'Camera not available<small>Open this page over https:// (or localhost)</small>');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play();
+      document.getElementById('startOverlay').style.display = 'none';
+      requestAnimationFrame(tick);
+    } catch (err) {
+      flash('err', 'Could not start camera<small>' + esc(err.message || String(err)) + '</small>');
+    }
+  });
+
+  // ---------- Manual add ----------
+  document.getElementById('manualForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const input = document.getElementById('manualName');
+    const name = norm(input.value);
+    if (!name) return;
+    const { status, entry } = checkIn(name);
+    flash(status, status === 'ok'
+      ? `✓ ${esc(name)}<small>Added manually</small>`
+      : `${esc(name)}<small>Already checked in at ${fmtTime(entry.time)}</small>`);
+    input.value = '';
+    datePick.value = dateKey();
+    render();
+  });
+
+  // ---------- Export / totals ----------
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    const log = loadLog();
+    const rows = [['Date', 'Name', 'Time']];
+    Object.keys(log).sort().forEach(d =>
+      log[d].forEach(e => rows.push([d, e.name, fmtTime(e.time)])));
+    if (rows.length === 1) { alert('No check-ins recorded yet.'); return; }
+    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = `boxing-attendance-${dateKey()}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+
+  document.getElementById('rosterBtn').addEventListener('click', () => {
+    const roster = document.getElementById('roster');
+    if (roster.style.display !== 'none') { roster.style.display = 'none'; return; }
+    const log = loadLog();
+    const totals = {};
+    Object.values(log).forEach(day => day.forEach(e => {
+      const k = e.name.toLowerCase();
+      totals[k] = totals[k] || { name: e.name, n: 0 };
+      totals[k].n++;
+    }));
+    const sorted = Object.values(totals).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+    roster.innerHTML = sorted.length
+      ? sorted.map(t => `<li><span class="who">${esc(t.name)}</span><span>${t.n} class${t.n === 1 ? '' : 'es'}</span></li>`).join('')
+      : '<li class="empty">No check-ins recorded yet.</li>';
+    roster.style.display = 'block';
+  });
+
+  datePick.addEventListener('change', render);
+  datePick.value = dateKey();
+  render();
+</script>
+</body>
+</html>

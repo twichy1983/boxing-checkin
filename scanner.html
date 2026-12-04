@@ -123,6 +123,18 @@
   .box { background: #141414; border-radius: 12px; padding: 12px; margin-top: 14px; }
   .box h3 { margin: 0 0 4px; font-size: .95rem; }
   .status-line { margin-top: 6px; }
+
+  /* Fighter photos */
+  .avatar {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 40px; height: 40px; border-radius: 50%; object-fit: cover;
+    background: #333; color: #ccc; font-weight: 800; font-size: .95rem;
+  }
+  .avatar.lg { width: 110px; height: 110px; font-size: 2.2rem; }
+  .avatar.banner-photo { width: 120px; height: 120px; font-size: 2.4rem; border: 4px solid rgba(255,255,255,.85); margin-bottom: 8px; }
+  .person { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .photo-row { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+  .photo-btns { display: flex; flex-direction: column; gap: 8px; flex: 1; }
 </style>
 </head>
 <body>
@@ -328,7 +340,39 @@
   }
 
   let db = load();
-  function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
+    catch (e) {
+      alert('This phone has run out of storage space for the app, so the last change was NOT saved.\n\nSave a backup on the Data tab, then remove some fighter photos or start a fresh log.');
+      return false;
+    }
+  }
+
+  // Photos are small JPEGs stored inside the data. Only real image data URLs are shown.
+  const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+  function avatar(m, cls = '') {
+    if (m && m.photo && PHOTO_RE.test(m.photo)) return `<img class="avatar ${cls}" src="${m.photo}" alt="">`;
+    const initials = (m ? m.name : '?').split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+    return `<span class="avatar ${cls}">${esc(initials || '?')}</span>`;
+  }
+
+  // Crops the picture to a centred square and shrinks it so it takes little storage (about 20 KB).
+  async function photoFromFile(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const size = 320;
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+      return c.toDataURL('image/jpeg', 0.82);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
   save();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
@@ -484,7 +528,7 @@
       const k = keyOf(e.name), m = db.members[k];
       const li = document.createElement('li');
       li.className = 'click';
-      li.innerHTML = `<div><span class="who">${esc(e.name)}</span><span class="when">${fmtTime(e.time)}</span></div>
+      li.innerHTML = `<div class="person">${avatar(m || { name: e.name })}<div><span class="who">${esc(e.name)}</span><span class="when">${fmtTime(e.time)}</span></div></div>
         <div>${m ? pill(status(m)) : ''}<button class="x" title="Remove">✕</button></div>`;
       li.addEventListener('click', ev => {
         if (ev.target.closest('.x')) {
@@ -519,7 +563,9 @@
 
   // Shows the scan or manual-add result, including fee status.
   function announce(result, how) {
-    const m = db.members[result.key], st = status(m), name = esc(m.name);
+    const m = db.members[result.key], st = status(m);
+    const photo = m.photo ? avatar(m, 'banner-photo') + '<br>' : '';
+    const name = esc(m.name);
     // A per-class fighter who was paid up only owes for today's class: collect it, no alarm.
     const justToday = m.plan === 'perclass' && result.status === 'ok' && result.before.level !== 'owe';
     const owes = st.level === 'owe' && !justToday;
@@ -528,11 +574,11 @@
       : `<small>${esc(st.long)}</small>`;
     if (result.status === 'ok') {
       const type = owes ? 'owe' : st.level === 'unset' ? 'info' : 'ok';
-      flash(type, `✓ ${name}<small>${how} ${fmtTime(result.entry.time)}</small>${feeLine}`, owes ? 6000 : 3500, result.key);
+      flash(type, `${photo}✓ ${name}<small>${how} ${fmtTime(result.entry.time)}</small>${feeLine}`, owes ? 6000 : 3500, result.key);
       if (owes) { beep(660, 120); setTimeout(() => beep(440, 260), 160); buzz([250, 100, 250]); }
       else { beep(880, 150); buzz(150); }
     } else {
-      flash(owes ? 'owe' : 'dup', `${name}<small>Already checked in at ${fmtTime(result.entry.time)}</small>${owes ? feeLine : ''}`, owes ? 6000 : 3000, result.key);
+      flash(owes ? 'owe' : 'dup', `${photo}${name}<small>Already checked in at ${fmtTime(result.entry.time)}</small>${owes ? feeLine : ''}`, owes ? 6000 : 3000, result.key);
       beep(520, 120); buzz([60, 60, 60]);
     }
     datePick.value = dateKey();
@@ -639,8 +685,8 @@
     for (const x of rows) {
       const li = document.createElement('li');
       li.className = 'click';
-      li.innerHTML = `<div><div class="who">${esc(x.m.name)}</div>
-        <div class="muted">${PLAN_NAMES[x.m.plan] || ''} · ${x.s.n} class${x.s.n === 1 ? '' : 'es'}${x.s.last ? ' · last ' + fmtDate(x.s.last) : ''}</div></div>
+      li.innerHTML = `<div class="person">${avatar(x.m)}<div><div class="who">${esc(x.m.name)}</div>
+        <div class="muted">${PLAN_NAMES[x.m.plan] || ''} · ${x.s.n} class${x.s.n === 1 ? '' : 'es'}${x.s.last ? ' · last ' + fmtDate(x.s.last) : ''}</div></div></div>
         ${pill(x.st)}`;
       li.addEventListener('click', () => openEditor(x.k));
       list.appendChild(li);
@@ -673,6 +719,16 @@
 
     sheet.innerHTML = `
       <div class="sheet-head"><h2>${esc(m.name)}</h2><button class="secondary small" id="edClose">Close</button></div>
+      <div class="photo-row">
+        <div id="edPhoto"></div>
+        <div class="photo-btns">
+          <button class="secondary small" id="edSnap">📷 Take photo</button>
+          <button class="secondary small" id="edPick">Choose from photos</button>
+          <button class="danger small" id="edNoPhoto">Remove photo</button>
+        </div>
+      </div>
+      <input type="file" id="edCam" accept="image/*" capture="environment" hidden>
+      <input type="file" id="edFile" accept="image/*" hidden>
       <div class="status-line">${pill(st)} <span class="muted">${esc(st.long)}</span></div>
       <div class="muted" style="margin-top:6px">${s.n} class${s.n === 1 ? '' : 'es'} attended${s.last ? ' · last seen ' + fmtDateLong(s.last) : ''}</div>
 
@@ -712,6 +768,36 @@
     drawPlan();
 
     $('edClose').onclick = closeEditor;
+
+    // Photo: updated in place so unsaved plan edits on this page are kept.
+    const drawPhoto = () => {
+      $('edPhoto').innerHTML = avatar(m, 'lg');
+      $('edSnap').textContent = m.photo ? '📷 Retake photo' : '📷 Take photo';
+      $('edNoPhoto').style.display = m.photo ? '' : 'none';
+    };
+    const usePhoto = async e => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      let photo;
+      try { photo = await photoFromFile(file); }
+      catch { alert('That picture could not be opened. Try taking it again.'); return; }
+      const prev = m.photo;
+      m.photo = photo;
+      if (!save()) m.photo = prev;
+      drawPhoto();
+    };
+    $('edSnap').onclick = () => $('edCam').click();
+    $('edPick').onclick = () => $('edFile').click();
+    $('edCam').onchange = usePhoto;
+    $('edFile').onchange = usePhoto;
+    $('edNoPhoto').onclick = () => {
+      if (!confirm(`Remove ${m.name}'s photo?`)) return;
+      delete m.photo;
+      save();
+      drawPhoto();
+    };
+    drawPhoto();
     $('edSave').onclick = () => { applyEditor(m); save(); openEditor(k); };
     $('edPayBtn').onclick = () => {
       applyEditor(m);

@@ -135,6 +135,8 @@
   .person { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .photo-row { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
   .photo-btns { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .snap { position: relative; width: 100%; aspect-ratio: 1 / 1; margin-top: 12px; border-radius: 16px; overflow: hidden; background: #000; }
+  .snap video { width: 100%; height: 100%; object-fit: cover; display: block; }
 </style>
 </head>
 <body>
@@ -630,6 +632,17 @@
     requestAnimationFrame(tick);
   }
 
+  // One camera feed is shared by the scanner and fighter photos. Opening the phone's separate
+  // camera app instead makes iPhones run out of memory and reload this page.
+  let camStream = null;
+  async function getCamera() {
+    if (camStream && camStream.getVideoTracks().some(t => t.readyState === 'live')) return camStream;
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
+    });
+    return camStream;
+  }
+
   $('startBtn').addEventListener('click', async () => {
     beep(1, 1); // unlock audio on iOS with the user's tap
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -637,10 +650,7 @@
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
-      });
-      video.srcObject = stream;
+      video.srcObject = await getCamera();
       await video.play();
       $('startOverlay').style.display = 'none';
       requestAnimationFrame(tick);
@@ -707,12 +717,22 @@
   let editorOpen = false, editKey = null;
   const overlay = $('editor'), sheet = $('sheet');
 
-  function closeEditor() { overlay.classList.remove('open'); editorOpen = false; editKey = null; renderAll(); }
+  function closeEditor() {
+    stopSnap();
+    overlay.classList.remove('open'); editorOpen = false; editKey = null; renderAll();
+    if (video.srcObject) video.play().catch(() => {});   // iPhones can pause the scanner feed while it is shown elsewhere
+  }
+
+  let snapVideo = null;
+  function stopSnap() {
+    if (snapVideo) { snapVideo.srcObject = null; snapVideo = null; }
+  }
   overlay.addEventListener('click', e => { if (e.target === overlay) closeEditor(); });
 
   function openEditor(k) {
     const m = db.members[k];
     if (!m) return;
+    stopSnap();
     editKey = k; editorOpen = true;
     const st = status(m), s = memberStats()[k] || { n: 0, last: null };
     const pays = db.payments.filter(p => p.key === k).sort((a, b) => b.time.localeCompare(a.time));
@@ -727,7 +747,10 @@
           <button class="danger small" id="edNoPhoto">Remove photo</button>
         </div>
       </div>
-      <input type="file" id="edCam" accept="image/*" capture="environment" hidden>
+      <div id="snapBox" hidden>
+        <div class="snap"><video id="snapVid" playsinline muted autoplay></video></div>
+        <div class="row"><button id="snapShoot">📷 Snap</button><button class="secondary" id="snapCancel">Cancel</button></div>
+      </div>
       <input type="file" id="edFile" accept="image/*" hidden>
       <div class="status-line">${pill(st)} <span class="muted">${esc(st.long)}</span></div>
       <div class="muted" style="margin-top:6px">${s.n} class${s.n === 1 ? '' : 'es'} attended${s.last ? ' · last seen ' + fmtDateLong(s.last) : ''}</div>
@@ -775,22 +798,54 @@
       $('edSnap').textContent = m.photo ? '📷 Retake photo' : '📷 Take photo';
       $('edNoPhoto').style.display = m.photo ? '' : 'none';
     };
-    const usePhoto = async e => {
-      const file = e.target.files[0];
-      e.target.value = '';
-      if (!file) return;
-      let photo;
-      try { photo = await photoFromFile(file); }
-      catch { alert('That picture could not be opened. Try taking it again.'); return; }
+    const setPhoto = photo => {
       const prev = m.photo;
       m.photo = photo;
       if (!save()) m.photo = prev;
       drawPhoto();
     };
-    $('edSnap').onclick = () => $('edCam').click();
+    const showSnap = on => {
+      $('snapBox').hidden = !on;
+      sheet.querySelector('.photo-row').style.display = on ? 'none' : '';
+      if (!on) stopSnap();
+    };
+
+    // Take the photo from the live camera feed inside this page.
+    $('edSnap').onclick = async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Camera not available on this page.'); return; }
+      try {
+        const stream = await getCamera();
+        showSnap(true);
+        snapVideo = $('snapVid');
+        snapVideo.srcObject = stream;
+        await snapVideo.play();
+      } catch (err) {
+        showSnap(false);
+        alert('Could not start the camera: ' + (err.message || err));
+      }
+    };
+    $('snapCancel').onclick = () => showSnap(false);
+    $('snapShoot').onclick = () => {
+      const v = $('snapVid');
+      if (!v.videoWidth) return;
+      // Same centred square the viewfinder shows.
+      const side = Math.min(v.videoWidth, v.videoHeight), size = 320;
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      c.getContext('2d').drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, size, size);
+      beep(1200, 60);
+      showSnap(false);
+      setPhoto(c.toDataURL('image/jpeg', 0.82));
+    };
+
     $('edPick').onclick = () => $('edFile').click();
-    $('edCam').onchange = usePhoto;
-    $('edFile').onchange = usePhoto;
+    $('edFile').onchange = async e => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try { setPhoto(await photoFromFile(file)); }
+      catch { alert('That picture could not be opened. Try a different one.'); }
+    };
     $('edNoPhoto').onclick = () => {
       if (!confirm(`Remove ${m.name}'s photo?`)) return;
       delete m.photo;
